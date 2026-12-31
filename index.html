@@ -3,181 +3,100 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>小三藝術樂園（音樂 &amp; 視覺藝術）</title>
-  <style>
-    :root {
-      --bg: #fdf8ff;
-      --card: #ffffff;
-      --text: #1f2937;
-      --muted: #6b7280;
-      --music: #db2777;
-      --va: #7c3aed;
-      --border: #e5e7eb;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "Microsoft JhengHei", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.6;
-    }
-    .container {
-      max-width: 760px;
-      margin: 0 auto;
-      padding: 24px 16px 48px;
-    }
-    header {
-      text-align: center;
-      margin-bottom: 24px;
-    }
-    header h1 {
-      margin: 0 0 6px;
-      font-size: 1.8rem;
-      color: #4c1d95;
-    }
-    header p {
-      margin: 0;
-      color: var(--muted);
-      font-size: 0.95rem;
-    }
-    .tabs {
-      display: flex;
-      gap: 10px;
-      justify-content: center;
-      flex-wrap: wrap;
-      margin-bottom: 20px;
-    }
-    .tab-btn {
-      border: 2px solid var(--border);
-      background: var(--card);
-      padding: 8px 16px;
-      border-radius: 999px;
-      cursor: pointer;
-      font-size: 0.95rem;
-      font-weight: 600;
-      transition: all 0.15s;
-    }
-    .tab-btn.active {
-      background: #4c1d95;
-      color: #fff;
-      border-color: #4c1d95;
-    }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 22px;
-      box-shadow: 0 4px 16px rgba(76, 29, 149, 0.06);
-    }
-    .meta {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-      font-size: 0.85rem;
-      color: var(--muted);
-    }
-    .badge {
-      padding: 3px 10px;
-      border-radius: 999px;
-      font-weight: 700;
-      font-size: 0.8rem;
-    }
-    .badge.music { background: #fce7f3; color: var(--music); }
-    .badge.va { background: #ede9fe; color: var(--va); }
-    .prompt {
-      font-size: 1.15rem;
-      font-weight: 600;
-      margin-bottom: 16px;
-    }
-    .options {
-      display: grid;
-      gap: 10px;
-    }
-    .opt-btn {
-      text-align: left;
-      padding: 12px 16px;
-      border: 2px solid var(--border);
-      border-radius: 12px;
-      background: #fff;
-      font-size: 1rem;
-      cursor: pointer;
-      transition: all 0.15s;
-    }
-    .opt-btn:hover:not(:disabled) {
-      border-color: #8b5cf6;
-      background: #f5f3ff;
-    }
-    .opt-btn.correct {
-      border-color: #10b981;
-      background: #ecfdf5;
-      color: #065f46;
-      font-weight: 700;
-    }
-    .opt-btn.wrong {
-      border-color: #ef4444;
-      background: #fef2f2;
-      color: #991b1b;
-    }
-    .feedback {
-      margin-top: 16px;
-      padding: 14px;
-      border-radius: 12px;
-      background: #f9fafb;
-      border-left: 4px solid #7c3aed;
-      display: none;
-    }
-    .feedback.show { display: block; }
-    .actions {
-      margin-top: 18px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .next-btn {
-      background: #4c1d95;
-      color: #fff;
-      border: none;
-      padding: 10px 20px;
-      border-radius: 10px;
-      font-size: 0.95rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .next-btn:disabled {
-      opacity: 0.4;
-      cursor: not-allowed;
-    }
-  </style>
+  <title>🎨 小三藝術樂園 | 音樂與視藝互動探險</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎨</text></svg>" />
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="container">
-    <header>
-      <h1>🎨 小三藝術樂園</h1>
-      <p>緊貼香港教育局《藝術教育學習領域課程指引》— 音樂科 &amp; 視覺藝術科</p>
-    </header>
-
-    <div class="tabs">
-      <button class="tab-btn active" data-filter="all">全部題目</button>
-      <button class="tab-btn" data-filter="music">🎵 音樂科</button>
-      <button class="tab-btn" data-filter="va">🖌️ 視覺藝術科</button>
-    </div>
-
-    <div class="card" id="quiz-card">
-      <div class="meta">
-        <span id="q-badge" class="badge music">音樂科</span>
-        <span id="q-progress">第 1 / 12 題 ｜ 得分：0</span>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <h1>🎨 小三藝術樂園</h1>
+        <p>香港教育局小三音樂與視覺藝術・邊玩邊學探險島</p>
       </div>
-      <div class="prompt" id="q-prompt">載入中...</div>
-      <div class="options" id="q-options"></div>
-      <div class="feedback" id="q-feedback"></div>
-      <div class="actions">
-        <span id="q-topic" style="font-size:0.85rem;color:#6b7280;"></span>
-        <button class="next-btn" id="next-btn" disabled>下一題 →</button>
+      <div class="hud-group">
+        <div class="stat-pill">⭐ <span id="starCount">0</span></div>
+        <div class="stat-pill">🔥 連對 <span id="streakCount">0</span></div>
+        <div class="stat-pill">🏅 <span id="badgeCount">0</span>/5</div>
+        <button class="toggle-btn" id="sfxToggleBtn">🔊 音效：開</button>
       </div>
     </div>
-  </div>
+  </header>
+
+  <nav class="nav-bar" aria-label="主要功能">
+    <button class="nav-btn active" data-view="map">🗺️ 藝術探險地圖</button>
+    <button class="nav-btn" data-view="studio">✨ 自由創作室（鋼琴＋對稱畫板）</button>
+    <button class="nav-btn" data-view="badges">🏅 我的徽章牆</button>
+    <button class="nav-btn" data-view="wrong">
+      📕 錯題重溫 <span class="badge-count" id="wrongBadge">0</span>
+    </button>
+  </nav>
+
+  <main class="main-container">
+    <!-- 1. 闖關地圖 -->
+    <section id="view-map">
+      <div class="map-hero">
+        <h2>🌟 選擇藝術島嶼開始冒險！</h2>
+        <p>每個關卡結合「動手互動遊戲」＋「趣味藝術挑戰」，每關答對 5 題以上即解鎖專屬徽章！</p>
+      </div>
+      <div class="stages-grid" id="stagesGrid"></div>
+    </section>
+
+    <!-- 2. 闖關作答區 -->
+    <section id="view-play" class="hidden">
+      <div class="arena-card" id="arenaCard"></div>
+    </section>
+
+    <!-- 3. 自由創作室 -->
+    <section id="view-studio" class="hidden">
+      <div class="studio-grid">
+        <div class="studio-card">
+          <h3>🎹 彩色互動鋼琴室</h3>
+          <p style="color:#64748b;font-size:0.92rem;margin-bottom:10px;">
+            自由撳琴鍵彈奏，或者撳下面兒歌聽示範再跟住彈！
+          </p>
+          <div class="song-pills">
+            <button class="song-btn" data-song="star">⭐ 示範《小星星》(1-1-5-5-6-6-5)</button>
+            <button class="song-btn" data-song="tiger">🐯 示範《兩隻老虎》(1-2-3-1-1-2-3-1)</button>
+            <button class="song-btn" data-song="ode">🎶 示範《歡樂頌》(3-3-4-5-5-4-3-2)</button>
+          </div>
+          <div class="piano-wrap">
+            <div class="piano-keys" id="studioPianoKeys"></div>
+          </div>
+        </div>
+
+        <div class="studio-card">
+          <h3>🦋 左右對稱魔法畫板</h3>
+          <p style="color:#64748b;font-size:0.92rem;margin-bottom:10px;">
+            開啟「鏡像對稱」後，喺左邊畫一筆，右邊會自動畫出完美對稱嘅圖案（試下畫蝴蝶或面具！）
+          </p>
+          <div class="paint-toolbar">
+            <button class="swatch active" data-color="#ec4899" style="background:#ec4899"></button>
+            <button class="swatch" data-color="#ef4444" style="background:#ef4444"></button>
+            <button class="swatch" data-color="#f59e0b" style="background:#f59e0b"></button>
+            <button class="swatch" data-color="#22c55e" style="background:#22c55e"></button>
+            <button class="swatch" data-color="#3b82f6" style="background:#3b82f6"></button>
+            <button class="swatch" data-color="#8b5cf6" style="background:#8b5cf6"></button>
+            <button class="swatch" data-color="#0f172a" style="background:#0f172a"></button>
+            <button class="btn-secondary" id="mirrorToggleBtn">🪞 鏡像對稱：開</button>
+            <button class="btn-secondary" id="clearStudioCanvasBtn">🧹 清空畫紙</button>
+            <button class="btn-primary" id="saveArtBtn" style="padding:8px 16px;font-size:0.9rem;">💾 儲存作品</button>
+          </div>
+          <canvas id="studioCanvas"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 徽章牆 -->
+    <section id="view-badges" class="hidden">
+      <div class="map-hero">
+        <h2>🏅 我的藝術成就徽章牆</h2>
+        <p>完成 5 大藝術島嶼，收集晒全部 5 個主題徽章成為「小三藝術大師」！</p>
+      </div>
+      <div class="badges-grid" id="badgesGrid"></div>
+    </section>
+  </main>
+
   <script type="module" src="./app.js"></script>
 </body>
 </html>
