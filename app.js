@@ -63,6 +63,15 @@ function renderQuestion() {
   });
 }
 
+function speak(text, lang = 'zh-HK') {
+  if (!('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = lang;
+  utter.rate = 0.95;
+  window.speechSynthesis.speak(utter);
+}
+
 function handleAnswer(selectedBtn, selectedOpt, q) {
   const buttons = optionsEl.querySelectorAll('.opt-btn');
   buttons.forEach((b) => {
@@ -77,6 +86,12 @@ function handleAnswer(selectedBtn, selectedOpt, q) {
     selectedBtn.classList.add('wrong');
     feedbackEl.textContent = `❌ 再接再厲！正確答案係「${q.answer}」。${q.explanation}`;
   }
+  const speakBtn = document.createElement('button');
+  speakBtn.textContent = ' 🔊 朗讀答案';
+  speakBtn.style.cssText = 'margin-left:8px;padding:4px 10px;border-radius:8px;border:1px solid #7c3aed;background:#fff;color:#7c3aed;cursor:pointer;font-size:0.85rem;font-weight:600;';
+  speakBtn.onclick = () => speak(`${q.answer}。${q.explanation}`, 'zh-HK');
+  feedbackEl.appendChild(speakBtn);
+
   feedbackEl.classList.add('show');
   progressEl.textContent = `第 ${index + 1} / ${pool.length} 題 ｜ 得分：${score}`;
   nextBtn.disabled = false;
