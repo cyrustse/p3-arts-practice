@@ -202,7 +202,8 @@ function renderChallenge() {
     interactiveHtml = `
       ${c.svg ? `<div class="svg-wrap">${c.svg()}</div>` : ''}
       <div class="options-grid">
-        ${c.options
+        ${[...c.options]
+          .sort(() => Math.random() - 0.5)
           .map(
             (opt, i) => `
           <button class="opt-btn" data-val="${opt}">
