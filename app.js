@@ -10,23 +10,32 @@ import {
   speakCantonese
 } from './audio-engine.js';
 import { STAGES, CHALLENGES } from './stages-data.js';
+import { DAILY_BANK } from './daily-bank.js';
+
+const ALL_QUESTIONS = [...CHALLENGES, ...DAILY_BANK];
+const DAILY_QUIZ_COUNT = 30;
 
 const STORAGE = {
   stars: 'p3_arts_stars',
   streak: 'p3_arts_streak',
   badges: 'p3_arts_badges',
   stageScores: 'p3_arts_stage_scores',
-  wrongIds: 'p3_arts_wrong_ids'
+  wrongIds: 'p3_arts_wrong_ids',
+  dailyDates: 'p3_arts_daily_dates',
+  seenIds: 'p3_arts_seen_ids'
 };
 
 const state = {
   view: 'map',
+  mode: 'stage', // 'stage' | 'daily' | 'wrong'
   stars: Number(localStorage.getItem(STORAGE.stars) || 0),
   streak: Number(localStorage.getItem(STORAGE.streak) || 0),
   badges: JSON.parse(localStorage.getItem(STORAGE.badges) || '[]'),
   stageScores: JSON.parse(localStorage.getItem(STORAGE.stageScores) || '{}'),
   wrongIds: JSON.parse(localStorage.getItem(STORAGE.wrongIds) || '[]'),
-  activeStage: null, // stage object or null (wrong review)
+  dailyDates: JSON.parse(localStorage.getItem(STORAGE.dailyDates) || '[]'),
+  seenIds: JSON.parse(localStorage.getItem(STORAGE.seenIds) || '[]'),
+  activeStage: null, // stage object or null (daily / wrong review)
   list: [],
   idx: 0,
   answered: false,
@@ -50,10 +59,36 @@ const el = {
   viewPlay: document.getElementById('view-play'),
   viewStudio: document.getElementById('view-studio'),
   viewBadges: document.getElementById('view-badges'),
+  dailyBanner: document.getElementById('dailyBanner'),
   stagesGrid: document.getElementById('stagesGrid'),
   arenaCard: document.getElementById('arenaCard'),
   badgesGrid: document.getElementById('badgesGrid')
 };
+
+function getTodayKey() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function shuffle(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function escapeAttr(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
 
 function saveState() {
   localStorage.setItem(STORAGE.stars, String(state.stars));
@@ -61,6 +96,8 @@ function saveState() {
   localStorage.setItem(STORAGE.badges, JSON.stringify(state.badges));
   localStorage.setItem(STORAGE.stageScores, JSON.stringify(state.stageScores));
   localStorage.setItem(STORAGE.wrongIds, JSON.stringify(state.wrongIds));
+  localStorage.setItem(STORAGE.dailyDates, JSON.stringify(state.dailyDates));
+  localStorage.setItem(STORAGE.seenIds, JSON.stringify(state.seenIds));
   renderHUD();
 }
 
@@ -83,12 +120,43 @@ function switchView(view) {
   el.viewBadges.classList.toggle('hidden', view !== 'badges');
 
   if (view === 'map') renderMap();
+  if (view === 'daily') startDaily30();
   if (view === 'badges') renderBadges();
   if (view === 'studio') resizeStudioCanvas();
   if (view === 'wrong') startWrongReview();
 }
 
+function renderDailyBanner() {
+  if (!el.dailyBanner) return;
+  const today = getTodayKey();
+  const checkedToday = state.dailyDates.includes(today);
+  const totalDays = state.dailyDates.length;
+  const seenCount = Math.min(state.seenIds.length, DAILY_BANK.length);
+
+  el.dailyBanner.innerHTML = `
+    <div class="daily-banner-left">
+      <div class="daily-banner-title">📅 每日 30 題藝術大挑戰（${DAILY_BANK.length} 題精選題庫）</div>
+      <div class="daily-banner-sub">
+        優先重溫錯題＋智能抽取未做新題，連續 5 日唔重複，輕鬆備戰小三音樂與視藝！
+      </div>
+      <div class="daily-status-row">
+        <span class="daily-pill ${checkedToday ? 'checked' : 'unchecked'}">
+          ${checkedToday ? '✅ 今日已打卡' : '📅 今日未打卡'}
+        </span>
+        <span class="daily-pill">🔥 累積打卡 ${totalDays} 天</span>
+        <span class="daily-pill">📚 已探索 ${seenCount} / ${DAILY_BANK.length} 題</span>
+      </div>
+    </div>
+    <div class="daily-banner-cta">
+      <button class="btn-primary" id="startDailyBannerBtn">📅 開始今日 30 題挑戰</button>
+    </div>
+  `;
+
+  document.getElementById('startDailyBannerBtn').addEventListener('click', () => switchView('daily'));
+}
+
 function renderMap() {
+  renderDailyBanner();
   el.stagesGrid.innerHTML = STAGES.map((st) => {
     const best = state.stageScores[st.id] || 0;
     const total = CHALLENGES.filter((c) => c.stageId === st.id).length;
@@ -135,6 +203,7 @@ function renderBadges() {
 }
 
 function startStage(stageId) {
+  state.mode = 'stage';
   state.activeStage = STAGES.find((s) => s.id === stageId);
   state.list = CHALLENGES.filter((c) => c.stageId === stageId);
   state.idx = 0;
@@ -147,9 +216,48 @@ function startStage(stageId) {
   renderChallenge();
 }
 
-function startWrongReview() {
+function startDaily30() {
+  state.mode = 'daily';
   state.activeStage = null;
-  state.list = CHALLENGES.filter((c) => state.wrongIds.includes(c.id));
+
+  // 1. Prioritize Daily Bank questions currently in wrongIds
+  const wrongPool = shuffle(DAILY_BANK.filter((q) => state.wrongIds.includes(q.id)));
+  const wrongIdSet = new Set(wrongPool.map((q) => q.id));
+
+  // 2. Prioritize unseen Daily Bank questions (reset cycle if all 150 have been seen)
+  let unseenPool = shuffle(
+    DAILY_BANK.filter((q) => !wrongIdSet.has(q.id) && !state.seenIds.includes(q.id))
+  );
+
+  if (unseenPool.length === 0 && state.seenIds.length >= DAILY_BANK.length) {
+    state.seenIds = [];
+    saveState();
+    unseenPool = shuffle(DAILY_BANK.filter((q) => !wrongIdSet.has(q.id)));
+  }
+
+  const picked = [...wrongPool, ...unseenPool].slice(0, DAILY_QUIZ_COUNT);
+
+  // 3. If still fewer than 30 (e.g., last partial cycle), top up from remaining bank
+  if (picked.length < DAILY_QUIZ_COUNT) {
+    const pickedIdSet = new Set(picked.map((q) => q.id));
+    const restPool = shuffle(DAILY_BANK.filter((q) => !pickedIdSet.has(q.id)));
+    picked.push(...restPool.slice(0, DAILY_QUIZ_COUNT - picked.length));
+  }
+
+  state.list = picked;
+  state.idx = 0;
+  state.sessionCorrect = 0;
+  el.viewMap.classList.add('hidden');
+  el.viewStudio.classList.add('hidden');
+  el.viewBadges.classList.add('hidden');
+  el.viewPlay.classList.remove('hidden');
+  renderChallenge();
+}
+
+function startWrongReview() {
+  state.mode = 'wrong';
+  state.activeStage = null;
+  state.list = ALL_QUESTIONS.filter((c) => state.wrongIds.includes(c.id));
   state.idx = 0;
   state.sessionCorrect = 0;
   el.viewMap.classList.add('hidden');
@@ -162,11 +270,15 @@ function startWrongReview() {
       <div style="text-align:center;padding:30px 10px;">
         <div style="font-size:3.2rem">🎉</div>
         <h2 style="margin:10px 0">錯題本暫時清空！</h2>
-        <p style="color:#64748b;margin-bottom:18px;">表現非常好，快去其他藝術島嶼繼續冒險啦！</p>
-        <button class="btn-primary" id="emptyBackBtn">返回探險地圖</button>
+        <p style="color:#64748b;margin-bottom:18px;">表現非常好，快去藝術探險島或者挑戰每日 30 題啦！</p>
+        <div class="action-row">
+          <button class="btn-primary" id="emptyBackBtn">🗺️ 返回探險地圖</button>
+          <button class="btn-secondary" id="emptyDailyBtn">📅 挑戰每日 30 題</button>
+        </div>
       </div>
     `;
     document.getElementById('emptyBackBtn').addEventListener('click', () => switchView('map'));
+    document.getElementById('emptyDailyBtn').addEventListener('click', () => switchView('daily'));
     return;
   }
   renderChallenge();
@@ -194,7 +306,12 @@ function renderChallenge() {
   resetPerChallengeState(c);
   const total = state.list.length;
   const pct = Math.round((state.idx / total) * 100);
-  const stageLabel = state.activeStage ? `${state.activeStage.icon} ${state.activeStage.title}` : '📕 錯題重溫';
+  const stageLabel =
+    state.mode === 'stage' && state.activeStage
+      ? `${state.activeStage.icon} ${state.activeStage.title}`
+      : state.mode === 'daily'
+        ? '📅 每日 30 題'
+        : '📕 錯題重溫';
 
   let interactiveHtml = '';
   if (c.type === 'choice') {
@@ -202,11 +319,10 @@ function renderChallenge() {
     interactiveHtml = `
       ${c.svg ? `<div class="svg-wrap">${c.svg()}</div>` : ''}
       <div class="options-grid">
-        ${[...c.options]
-          .sort(() => Math.random() - 0.5)
+        ${shuffle(c.options)
           .map(
             (opt, i) => `
-          <button class="opt-btn" data-val="${opt}">
+          <button class="opt-btn" data-val="${escapeAttr(opt)}">
             <span class="opt-letter">${letters[i]}</span>
             <span>${opt}</span>
           </button>
@@ -342,11 +458,21 @@ function renderChallenge() {
     `;
   }
 
+  const unitLabel = state.mode === 'stage' ? '關' : '題';
+  const nextLabel =
+    state.idx + 1 < total
+      ? state.mode === 'stage'
+        ? '下一關 →'
+        : '下一題 →'
+      : state.mode === 'daily'
+        ? '完成今日打卡 🎉'
+        : '查看過關獎勵 🏆';
+
   el.arenaCard.innerHTML = `
     <div class="arena-top">
       <button class="back-btn" id="backMapBtn">← 返回地圖</button>
       <span style="font-weight:900;color:#be185d">${stageLabel} ・ ${c.topic}</span>
-      <span style="font-weight:800;color:#64748b">第 ${state.idx + 1} / ${total} 關</span>
+      <span style="font-weight:800;color:#64748b">第 ${state.idx + 1} / ${total} ${unitLabel}</span>
     </div>
     <div class="progress-track">
       <div class="progress-fill" style="width:${pct}%"></div>
@@ -361,9 +487,7 @@ function renderChallenge() {
 
     <div class="action-row">
       <button class="btn-primary" id="submitBtn">檢查答案 ✨</button>
-      <button class="btn-primary hidden" id="nextBtn">
-        ${state.idx + 1 < total ? '下一關 →' : '查看過關獎勵 🏆'}
-      </button>
+      <button class="btn-primary hidden" id="nextBtn">${nextLabel}</button>
     </div>
 
     <div id="feedbackBox" class="feedback-box hidden"></div>
@@ -580,11 +704,14 @@ function handleSubmit(c) {
   }
 
   state.answered = true;
+  if (state.mode === 'daily' && !state.seenIds.includes(c.id)) {
+    state.seenIds.push(c.id);
+  }
   if (isCorrect) {
     state.sessionCorrect += 1;
     state.stars += 1;
     state.streak += 1;
-    if (!state.activeStage) {
+    if (state.mode === 'wrong' || state.mode === 'daily') {
       state.wrongIds = state.wrongIds.filter((id) => id !== c.id);
     }
     playSfx('correct');
@@ -600,7 +727,7 @@ function handleSubmit(c) {
   fb.classList.add(isCorrect ? 'ok' : 'no');
   fb.innerHTML = `
     <div style="font-size:1.1rem;margin-bottom:6px;">
-      ${isCorrect ? '🎉 太犀利喇！過關成功，加 1 粒星！' : '💡 差少少呀！唔緊要，睇下小貼士再加油！'}
+      ${isCorrect ? '🎉 太犀利喇！答啱咗，加 1 粒星！' : '💡 差少少呀！唔緊要，睇下小貼士再加油！'}
     </div>
     <div>${c.explanation}</div>
   `;
@@ -612,9 +739,53 @@ function handleSubmit(c) {
 function renderStageComplete() {
   const total = state.list.length;
   const ok = state.sessionCorrect;
+
+  if (state.mode === 'daily') {
+    const today = getTodayKey();
+    const firstCheckInToday = !state.dailyDates.includes(today);
+    if (firstCheckInToday) {
+      state.dailyDates.push(today);
+      saveState();
+    }
+    playSfx('win');
+
+    const pct = total ? Math.round((ok / total) * 100) : 0;
+    const seenCount = Math.min(state.seenIds.length, DAILY_BANK.length);
+
+    el.arenaCard.innerHTML = `
+      <div style="text-align:center;padding:24px 10px;">
+        <div style="font-size:3.5rem">${pct >= 80 ? '🏆' : '🎉'}</div>
+        <h2 style="font-size:1.6rem;margin:8px 0;">📅 每日 30 題藝術挑戰完成！</h2>
+        <div style="font-size:2.6rem;font-weight:900;color:#ec4899;margin:8px 0;">${ok} / ${total} <span style="font-size:1.2rem;color:#64748b;">(${pct}%)</span></div>
+        <div class="daily-checkin-card">
+          <div style="font-size:1.15rem;margin-bottom:6px;">
+            ${firstCheckInToday ? '✅ 今日打卡成功！你真係好勤力！' : '✅ 今日已打卡完成，額外加操好犀利！'}
+          </div>
+          <div style="font-size:0.95rem;">
+            🔥 累積打卡 ${state.dailyDates.length} 天 ・ 📚 已探索 ${seenCount} / ${DAILY_BANK.length} 題
+          </div>
+        </div>
+        <p style="color:#64748b;margin-bottom:20px;">
+          ${pct >= 80 ? '音樂同視藝知識都好穩陣，繼續保持每日打卡好習慣！' : '做得好！可以去錯題重溫再鞏固一下，明天繼續加油！'}
+        </p>
+        <div class="action-row">
+          <button class="btn-primary" id="doneMapBtn">🗺️ 返回探險地圖</button>
+          <button class="btn-secondary" id="replayDailyBtn">📅 再挑戰 30 題</button>
+          ${state.wrongIds.length > 0 ? `<button class="btn-secondary" id="goWrongBtn">📕 重溫錯題 (${state.wrongIds.length})</button>` : ''}
+        </div>
+      </div>
+    `;
+
+    document.getElementById('doneMapBtn').addEventListener('click', () => switchView('map'));
+    document.getElementById('replayDailyBtn').addEventListener('click', () => startDaily30());
+    const goWrongBtn = document.getElementById('goWrongBtn');
+    if (goWrongBtn) goWrongBtn.addEventListener('click', () => switchView('wrong'));
+    return;
+  }
+
   let newBadgeMsg = '';
 
-  if (state.activeStage) {
+  if (state.mode === 'stage' && state.activeStage) {
     const prev = state.stageScores[state.activeStage.id] || 0;
     if (ok > prev) state.stageScores[state.activeStage.id] = ok;
     if (ok >= 5 && !state.badges.includes(state.activeStage.id)) {
